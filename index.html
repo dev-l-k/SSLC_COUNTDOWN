@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exam Hub | Search & Filter</title>
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --card-border: rgba(255, 255, 255, 0.1);
+            --accent: #38bdf8;
+            --accent-glow: rgba(56, 189, 248, 0.3);
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            background: var(--bg-gradient);
+            color: var(--text-primary);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* --- Header & Search Styles --- */
+        header {
+            text-align: center;
+            margin-bottom: 20px;
+            width: 100%;
+            max-width: 600px;
+        }
+
+        h1 { margin: 0 0 10px 0; font-size: 2rem; }
+        .subtitle { color: var(--text-secondary); margin-bottom: 20px; }
+
+        .search-container {
+            width: 100%;
+            position: relative;
+            margin-bottom: 15px;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 12px 15px 12px 40px; /* Space for icon */
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
+            color: white;
+            font-size: 1rem;
+            outline: none;
+            transition: 0.3s;
+        }
+
+        input[type="text"]:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 10px var(--accent-glow);
+        }
+
+        /* Search Icon (CSS Circle) */
+        .search-icon {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 16px;
+            height: 16px;
+            border: 2px solid var(--text-secondary);
+            border-radius: 50%;
+        }
+        .search-icon::after {
+            content: '';
+            position: absolute;
+            right: -4px;
+            bottom: -4px;
+            width: 6px;
+            height: 2px;
+            background: var(--text-secondary);
+            transform: rotate(45deg);
+        }
+
+        /* --- Filter Navigation --- */
+        .nav-container {
+            width: 100%;
+            max-width: 800px;
+            margin-bottom: 30px;
+            overflow-x: auto;
+            white-space: nowrap;
+            -webkit-overflow-scrolling: touch; /* Smooth scroll mobile */
+            padding-bottom: 5px; /* Space for scrollbar */
+        }
+
+        /* Hide Scrollbar */
+        .nav-container::-webkit-scrollbar { display: none; }
+
+        .filter-nav {
+            display: inline-flex;
+            gap: 8px;
+            padding: 5px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 50px;
+        }
+
+        .filter-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: 0.3s;
+        }
+
+        .filter-btn:hover { color: white; background: rgba(255,255,255,0.1); }
+        
+        .filter-btn.active {
+            background: var(--accent);
+            color: #0f172a;
+            font-weight: bold;
+        }
+
+        /* --- Grid & Cards --- */
+        .exams-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+            width: 100%;
+            max-width: 1000px;
+        }
+
+        .exam-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            /* Important for JS filtering: */
+            transition: opacity 0.3s ease;
+        }
+
+        .exam-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        /* Timer Grid */
+        .timer-grid {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        .time-box {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(255,255,255,0.05);
+            border-radius: 8px;
+            padding: 10px;
+            min-width: 60px;
+            text-align: center;
+        }
+
+        .num {
+            display: block;
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--accent);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .label {
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            margin-top: 2px;
+            display: block;
+        }
+
+        /* Message when no results found */
+        #no-results {
+            display: none;
+            color: var(--text-secondary);
+            margin-top: 30px;
+        }
+        
+        .expired { color: #ef4444; font-weight: bold; margin-top: 10px;}
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Exam Hub</h1>
+        <p class="subtitle">Search, Filter, Conquer.</p>
+        
+        <div class="search-container">
+            <span class="search-icon"></span>
+            <input type="text" id="searchInput" placeholder="Search exams (e.g., Math, Bio)..." onkeyup="filterExams()">
+        </div>
+    </header>
+
+    <!-- Filter Buttons -->
+    <div class="nav-container">
+        <div class="filter-nav" id="filterNav">
+            <button class="filter-btn active" onclick="setCategory('all', this)">All</button>
+            <button class="filter-btn" onclick="setCategory('mal', this)">Mal</button>
+            <button class="filter-btn" onclick="setCategory('eng', this)">Eng</button>
+            <button class="filter-btn" onclick="setCategory('hin', this)">Hin</button>
+            <button class="filter-btn" onclick="setCategory('phy', this)">Phy</button>
+            <button class="filter-btn" onclick="setCategory('chem', this)">Chem</button>
+            <button class="filter-btn" onclick="setCategory('bio', this)">Bio</button>
+            <button class="filter-btn" onclick="setCategory('soc', this)">Soc</button>
+            <button class="filter-btn" onclick="setCategory('mat', this)">Mat</button>
+            
+        </div>
+    </div>
+
+    <!-- Grid -->
+    <div class="exams-grid" id="exams-list"></div>
+    <div id="no-results">No exams found matching your search.</div>
+
+    <script>
+        // ==========================================
+        // 1. CONFIGURE YOUR EXAMS
+        // Include the subject name in the title for filtering to work nicely!
+        // ==========================================
+        const myExams = [
+            { title: "SSLC MODEL (MAL 1 , MAL 2)", date: "February 16, 2026 09:30:00" },
+            { title: "SSLC MODEL (ENGLISH , HINDI)", date: "February 17, 2026 9:30:00" },
+            { title: "SSLC MODEL (PHYSICS , CHEMISTRY)", date: "February 18, 2026 9:30:00" },
+            { title: "SSLC MODEL (SOCIAL , BIOLOGY)", date: "February 19, 2026 9:30:00" },
+            { title: "SSLC MODEL (MATHS)", date: "February 20, 2026 9:30:00" },
+            { title: "SSLC (MAL 1)", date: "March 5, 2026 9:30:00" },
+            { title: "SSLC (ENG)", date: "March 9, 2026 9:30:00" },
+            { title: "SSLC (MAL 2)", date: "March 11, 2026 9:30:00" },
+            { title: "SSLC (HIN)", date: "March 13, 2026 9:30:00" },
+            { title: "SSLC (MAT)", date: "March 16, 2026 9:30:00" },
+            { title: "SSLC (PHY)", date: "March 18, 2026 9:30:00" },
+            { title: "SSLC (SOCIAL)", date: "March 23, 2026 9:30:00" },{ title: "SSLC (CHEM)", date: "March 25, 2026 9:30:00" },{ title: "SSLC (BIO)", date: "March 30, 2026 9:30:00" }
+            
+            
+        ];
+
+        // ==========================================
+        // 2. APP LOGIC
+        // ==========================================
+        
+        let currentCategory = 'all';
+        const container = document.getElementById('exams-list');
+
+        // Initial Render
+        function init() {
+            // Sort by date
+            myExams.sort((a, b) => new Date(a.date) - new Date(b.date));
+
+            // Create cards
+            myExams.forEach((exam, index) => {
+                const card = document.createElement('div');
+                card.className = 'exam-card';
+                // Add title as a data attribute for easy searching later
+                card.setAttribute('data-title', exam.title.toLowerCase());
+                
+                card.innerHTML = `
+                    <div class="exam-title">${exam.title}</div>
+                    <div id="timer-${index}">
+                        <div class="timer-grid">
+                            <div class="time-box"><span class="num" id="d-${index}">0</span><span class="label">Days</span></div>
+                            <div class="time-box"><span class="num" id="h-${index}">00</span><span class="label">Hrs</span></div>
+                            <div class="time-box"><span class="num" id="m-${index}">00</span><span class="label">Min</span></div>
+                            <div class="time-box"><span class="num" id="s-${index}">00</span><span class="label">Sec</span></div>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+                startTimer(index, exam.date);
+            });
+        }
+
+        // Timer Logic
+        function startTimer(id, dateString) {
+            const target = new Date(dateString).getTime();
+            
+            const interval = setInterval(() => {
+                const now = new Date().getTime();
+                const diff = target - now;
+                const display = document.getElementById(`timer-${id}`);
+
+                if (diff <= 0) {
+                    if(display) display.innerHTML = "<div class='expired'>EXAM STARTED</div>";
+                    clearInterval(interval);
+                    return;
+                }
+
+                const d = Math.floor(diff / (1000 * 60 * 60 * 24));
+                const h = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+                const s = Math.floor((diff % (1000 * 60)) / 1000);
+
+                // Update DOM only if element exists
+                const elD = document.getElementById(`d-${id}`);
+                if (elD) {
+                    elD.innerText = d;
+                    document.getElementById(`h-${id}`).innerText = h.toString().padStart(2, '0');
+                    document.getElementById(`m-${id}`).innerText = m.toString().padStart(2, '0');
+                    document.getElementById(`s-${id}`).innerText = s.toString().padStart(2, '0');
+                } else {
+                    clearInterval(interval);
+                }
+            }, 1000);
+        }
+
+        // Filtering Logic
+        function setCategory(cat, btn) {
+            currentCategory = cat;
+            
+            // Update Active Button Style
+            document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+
+            filterExams();
+        }
+
+        function filterExams() {
+            const searchVal = document.getElementById('searchInput').value.toLowerCase();
+            const cards = document.querySelectorAll('.exam-card');
+            let visibleCount = 0;
+
+            cards.forEach(card => {
+                const title = card.getAttribute('data-title');
+                
+                // Check Search Text
+                const matchesSearch = title.includes(searchVal);
+                
+                // Check Category Button
+                // If category is 'all', matchesCategory is true
+                // If category is 'mat', we check if title includes 'mat' or 'math'
+                let matchesCategory = false;
+                if (currentCategory === 'all') {
+                    matchesCategory = true;
+                } else {
+                    matchesCategory = title.includes(currentCategory);
+                }
+
+                // Show or Hide
+                if (matchesSearch && matchesCategory) {
+                    card.style.display = "flex";
+                    visibleCount++;
+                } else {
+                    card.style.display = "none";
+                }
+            });
+
+            // Show "No Results" message if needed
+            const noRes = document.getElementById('no-results');
+            if (visibleCount === 0) {
+                noRes.style.display = "block";
+            } else {
+                noRes.style.display = "none";
+            }
+        }
+
+        // Start everything
+        init();
+
+    </script>
+</body>
+</html>
